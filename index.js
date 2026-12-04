@@ -94,15 +94,38 @@ entryNote.addEventListener("input", updateLastInteractionTime)
 
 // Synchronize pages
 
-const noteRef = ref(db, entryDate.value);
+function listenForNote(date) {
+  if (unsubscribe) {
+    unsubscribe();
+    unsubscribe = null;
+  }
 
-onValue(noteRef, (snapshot) => {
+  if (!date) {
+    selectionNote.value = ""
+    return
+  }
+
+  const noteRef = ref(db, date)
+
+  unsubscribe = onValue(noteRef, (snapshot) => {
     if (snapshot.exists()) {
-        const note = snapshot.val();
-
-        entryNote.value = note.content;
+      const note = snapshot.val()
+      entryNote.value = note.content ?? ""
+    } else {
+      entryNote.value = ""
     }
-});
+  })
+
+}
+
+
+// Synch Listener
+
+selectionDate.addEventListener("change", (event) => {
+  listenForNote(event.target.value)
+})
+
+
 
 // Functions
 
@@ -166,24 +189,25 @@ function getTimeSinceLastInteraction() {
   return elapsedTimeInSeconds
 }
 
-setInterval(() => {
-  const timeSinceLast = getTimeSinceLastInteraction()
-  const dbref = ref(db);
+// setInterval(() => {
+//   const timeSinceLast = getTimeSinceLastInteraction()
+//   const dbref = ref(db);
   
       
-  get(child(dbref, entryDate.value)).then((snapshot) => {
-    if (snapshot.exists()) {
-      if (timeSinceLast >= 6 && entryNote.value.trim() != "") {
-    autoSaveNote()
-    reloadCurrentNote()
-  }
-    } 
-    })
+//   get(child(dbref, entryDate.value)).then((snapshot) => {
+//     if (snapshot.exists()) {
+//       if (timeSinceLast >= 6 && entryNote.value.trim() != "") {
+//     autoSaveNote()
+//     reloadCurrentNote()
+//   }
+//     } 
+//     })
   
-}, 5000)
+// }, 5000)
 
 // Function Calls
 
 loadTodaysNote()
 
+listenForNote(entryDate.value)
 

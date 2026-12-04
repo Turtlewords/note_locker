@@ -48,6 +48,10 @@ const closeMenuBtn = document.querySelector(".close-menu");
 const mobileMenu = document.querySelector(".mobile-menu");
 let lastInteractionTime = 0
 
+// Variables
+
+let unsubscribe = null;
+
 // Event Listeners
 
 selectionNote.addEventListener("click", updateLastInteractionTime)
@@ -123,15 +127,36 @@ dropdownBtn.addEventListener("click", (e) => {
 
 // Synchronize pages
 
-const noteRef = ref(db, entryDate.value);
+function listenForNote(date) {
+  if (unsubscribe) {
+    unsubscribe();
+    unsubscribe = null;
+  }
 
-onValue(noteRef, (snapshot) => {
+  if (!date) {
+    selectionNote.value = ""
+    return
+  }
+
+  const noteRef = ref(db, date)
+
+  unsubscribe = onValue(noteRef, (snapshot) => {
     if (snapshot.exists()) {
-        const note = snapshot.val();
-
-        entryNote.value = note.content;
+      const note = snapshot.val()
+      selectionNote.value = note.content ?? ""
+    } else {
+      selectionNote.value = ""
     }
-});
+  })
+
+}
+
+
+// Synch Listener
+
+selectionDate.addEventListener("change", (event) => {
+  listenForNote(event.target.value)
+})
 
 
 // Functions
@@ -289,16 +314,16 @@ function getTimeSinceLastInteraction() {
   return elapsedTimeInSeconds
 }
 
-setInterval(() => {
-  const timeSinceLast = getTimeSinceLastInteraction()
-  if (selectionDate.value != "") {
-    if (timeSinceLast >= 6 && selectionNote.value.trim() != "") {
-    autoSaveNote()
-    reloadCurrentNote()
-  }
-  }
+// setInterval(() => {
+//   const timeSinceLast = getTimeSinceLastInteraction()
+//   if (selectionDate.value != "") {
+//     if (timeSinceLast >= 6 && selectionNote.value.trim() != "") {
+//     autoSaveNote()
+//     reloadCurrentNote()
+//   }
+//   }
   
-}, 5000)
+// }, 5000)
 
 function autoSaveNote() {
   set(ref(db, selectionDate.value), {
@@ -322,5 +347,7 @@ function reloadCurrentNote() {
 // Function Calls
 
 populateRecentPostsArr()
+
+listenForNote(selectionDate.value)
 
 
