@@ -27,17 +27,7 @@ import { getDatabase,
 const db = getDatabase()
 
 
-// Synchronize pages
 
-// const noteRef = ref(database, `notes/${noteId}`);
-
-// onValue(noteRef, (snapshot) => {
-//     if (snapshot.exists()) {
-//         const note = snapshot.val();
-
-//         document.getElementById("editor").value = note.content;
-//     }
-// });
 
 //   Elements
 
@@ -101,6 +91,18 @@ hamburgerBtn.addEventListener("click", () => {
 entryNote.addEventListener("click", updateLastInteractionTime)
 entryNote.addEventListener("keydown", updateLastInteractionTime)
 entryNote.addEventListener("input", updateLastInteractionTime)
+
+// Synchronize pages
+
+const noteRef = ref(db, entryDate.value);
+
+onValue(noteRef, (snapshot) => {
+    if (snapshot.exists()) {
+        const note = snapshot.val();
+
+        entryNote.value = note.content;
+    }
+});
 
 // Functions
 

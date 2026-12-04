@@ -27,17 +27,7 @@ import { getDatabase,
 const db = getDatabase()
 
 
-// Synchronize pages
 
-// const noteRef = ref(database, `notes/${noteId}`);
-
-// onValue(noteRef, (snapshot) => {
-//     if (snapshot.exists()) {
-//         const note = snapshot.val();
-
-//         document.getElementById("editor").value = note.content;
-//     }
-// });
 
 //   Elements
 
@@ -129,6 +119,19 @@ dropdownBtn.addEventListener("click", (e) => {
             
         })
 })
+
+
+// Synchronize pages
+
+const noteRef = ref(db, entryDate.value);
+
+onValue(noteRef, (snapshot) => {
+    if (snapshot.exists()) {
+        const note = snapshot.val();
+
+        entryNote.value = note.content;
+    }
+});
 
 
 // Functions
