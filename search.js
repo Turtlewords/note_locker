@@ -29,15 +29,15 @@ const db = getDatabase()
 
 // Synchronize pages
 
-const noteRef = ref(database, `notes/${noteId}`);
+// const noteRef = ref(database, `notes/${noteId}`);
 
-onValue(noteRef, (snapshot) => {
-    if (snapshot.exists()) {
-        const note = snapshot.val();
+// onValue(noteRef, (snapshot) => {
+//     if (snapshot.exists()) {
+//         const note = snapshot.val();
 
-        document.getElementById("editor").value = note.content;
-    }
-});
+//         document.getElementById("editor").value = note.content;
+//     }
+// });
 
 //   Elements
 
