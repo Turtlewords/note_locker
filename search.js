@@ -3,7 +3,7 @@ import { getDatabase,
          ref,
          push,
          onValue,
-         remove, set, get, child } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js"
+         remove, set, get, child, update } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js"
   // TODO: Add SDKs for Firebase products that you want to use
   // https://firebase.google.com/docs/web/setup#available-libraries
 
@@ -25,6 +25,19 @@ import { getDatabase,
 
 
 const db = getDatabase()
+
+
+// Synchronize pages
+
+const noteRef = ref(database, `notes/${noteId}`);
+
+onValue(noteRef, (snapshot) => {
+    if (snapshot.exists()) {
+        const note = snapshot.val();
+
+        document.getElementById("editor").value = note.content;
+    }
+});
 
 //   Elements
 
