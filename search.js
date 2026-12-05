@@ -3,7 +3,7 @@ import { getDatabase,
          ref,
          push,
          onValue,
-         remove, set, get, child, update } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js"
+         remove, set, get, child, update, runTransaction } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js"
   // TODO: Add SDKs for Firebase products that you want to use
   // https://firebase.google.com/docs/web/setup#available-libraries
 
@@ -51,12 +51,19 @@ let lastInteractionTime = 0
 // Variables
 
 let unsubscribe = null;
+let loadedRevision = 0;
+let isDirty = false;
+let hasConflict = false;
 
 // Event Listeners
 
 selectionNote.addEventListener("click", updateLastInteractionTime)
 selectionNote.addEventListener("keydown", updateLastInteractionTime)
 selectionNote.addEventListener("input", updateLastInteractionTime)
+
+selectionNote.addEventListener("input", () => {
+    isDirty = true;
+});
 
 closeMenuBtn.addEventListener("click", () => {
   mobileMenu.style.transform = "translateX(100%)";
@@ -128,35 +135,34 @@ dropdownBtn.addEventListener("click", (e) => {
 // Synchronize pages
 
 function listenForNote(date) {
-  if (unsubscribe) {
-    unsubscribe();
-    unsubscribe = null;
-  }
-
-  if (!date) {
-    selectionNote.value = ""
-    return
-  }
-
-  const noteRef = ref(db, date)
-
-  unsubscribe = onValue(noteRef, (snapshot) => {
-    if (snapshot.exists()) {
-      const note = snapshot.val()
-      selectionNote.value = note.content ?? ""
-    } else {
-      selectionNote.value = ""
+    if (unsubscribe) {
+        unsubscribe();
+        unsubscribe = null;
     }
-  })
 
+    if (!date) return;
+
+    const noteRef = ref(db, date);
+
+    unsubscribe = onValue(noteRef, (snapshot) => {
+        const note = snapshot.val();
+
+        if (!isDirty) {
+            selectionNote.value = note?.text ?? "";
+            loadedRevision = note?.revision ?? 0;
+            hasConflict = false;
+        } else if ((note?.revision ?? 0) !== loadedRevision) {
+            hasConflict = true;
+        }
+    });
 }
 
 
-// Synch Listener
+// Sync Listener
 
-selectionDate.addEventListener("change", (event) => {
-  listenForNote(event.target.value)
-})
+// selectionDate.addEventListener("change", (event) => {
+//   listenForNote(event.target.value)
+// })
 
 
 // Functions
@@ -314,6 +320,60 @@ function getTimeSinceLastInteraction() {
   return elapsedTimeInSeconds
 }
 
+// New autosave function
+
+async function autoSaveNote() {
+    const noteRef = ref(db, selectionDate.value);
+    const textToSave = selectionNote.value;
+    const expectedRevision = loadedRevision;
+
+    const result = await runTransaction(noteRef, (currentData) => {
+
+        const currentRevision = currentData?.revision ?? 0;
+
+        // Another window has already saved a newer version
+        if (currentRevision !== expectedRevision) {
+            return;
+        }
+
+        return {
+            text: textToSave,
+            revision: currentRevision + 1
+        };
+    });
+
+    if (result.committed) {
+        loadedRevision = result.snapshot.val().revision;
+        hasConflict = false;
+
+        // Don't mark newer edits as saved
+        if (selectionNote.value === textToSave) {
+            isDirty = false;
+        }
+
+        console.log("Saved");
+    } else {
+        hasConflict = true;
+        console.warn("Save rejected: note was modified elsewhere.");
+    }
+}
+
+setInterval(() => {
+    const timeSinceLast = getTimeSinceLastInteraction();
+
+    if (
+        selectionDate.value !== "" &&
+        isDirty &&
+        !hasConflict &&
+        timeSinceLast >= 6 &&
+        selectionNote.value.trim() !== ""
+    ) {
+        autoSaveNote();
+    }
+}, 5000);
+
+// Old autosave setInterval
+
 // setInterval(() => {
 //   const timeSinceLast = getTimeSinceLastInteraction()
 //   if (selectionDate.value != "") {
@@ -325,12 +385,15 @@ function getTimeSinceLastInteraction() {
   
 // }, 5000)
 
-function autoSaveNote() {
-  set(ref(db, selectionDate.value), {
-              text: selectionNote.value
-            });
-  console.log("Saved")
-}
+
+// Old autosave function
+
+// function autoSaveNote() {
+//   set(ref(db, selectionDate.value), {
+//               text: selectionNote.value
+//             });
+//   console.log("Saved")
+// }
 
 function reloadCurrentNote() {
   const todayUTC = new Date().toISOString().split("T")[0]
@@ -348,6 +411,8 @@ function reloadCurrentNote() {
 
 populateRecentPostsArr()
 
-listenForNote(selectionDate.value)
+
+// Synch call
+// listenForNote(selectionDate.value)
 
 

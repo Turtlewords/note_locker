@@ -3,7 +3,7 @@ import { getDatabase,
          ref,
          push,
          onValue,
-         remove, set, get, child, update } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js"
+         remove, set, get, child, update, runTranscation } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js"
   // TODO: Add SDKs for Firebase products that you want to use
   // https://firebase.google.com/docs/web/setup#available-libraries
 
@@ -40,6 +40,13 @@ const hamburgerBtn = document.querySelector(".hamburger");
 const closeMenuBtn = document.querySelector(".close-menu");
 const mobileMenu = document.querySelector(".mobile-menu");
 let lastInteractionTime = 0
+
+// Variables
+
+let loadedRevision = 0;
+let isDirty = false;
+let hasConflict = false;
+let unsubscribe = null;
 
 // Event Listeners
 
@@ -91,6 +98,9 @@ hamburgerBtn.addEventListener("click", () => {
 entryNote.addEventListener("click", updateLastInteractionTime)
 entryNote.addEventListener("keydown", updateLastInteractionTime)
 entryNote.addEventListener("input", updateLastInteractionTime)
+entryNote.addEventListener("input", () => {
+    isDirty = true;
+});
 
 // Synchronize pages
 
@@ -101,19 +111,23 @@ function listenForNote(date) {
   }
 
   if (!date) {
-    selectionNote.value = ""
+    
     return
   }
 
   const noteRef = ref(db, date)
 
   unsubscribe = onValue(noteRef, (snapshot) => {
-    if (snapshot.exists()) {
-      const note = snapshot.val()
-      entryNote.value = note.content ?? ""
-    } else {
-      entryNote.value = ""
-    }
+    const note = snapshot.val();
+
+        if (!isDirty) {
+            entryNote.value = note?.text ?? "";
+            loadedRevision = note?.revision ?? 0;
+            hasConflict = false;
+        } else if ((note?.revision ?? 0) !== loadedRevision) {
+            hasConflict = true;
+        }
+   
   })
 
 }
@@ -121,9 +135,9 @@ function listenForNote(date) {
 
 // Synch Listener
 
-selectionDate.addEventListener("change", (event) => {
-  listenForNote(event.target.value)
-})
+// selectionDate.addEventListener("change", (event) => {
+//   listenForNote(event.target.value)
+// })
 
 
 
@@ -142,12 +156,53 @@ function addNote() {
             clearInputs() 
 }
 
-function autoSaveNote() {
-  set(ref(db, entryDate.value), {
-              text: entryNote.value
-            });
-  console.log("Saved")
+// Original autosave note
+
+// function autoSaveNote() {
+//   set(ref(db, entryDate.value), {
+//               text: entryNote.value
+//             });
+//   console.log("Saved")
+// }
+
+// New autosave note
+
+async function autoSaveNote() {
+    const noteRef = ref(db, entryDate.value);
+    const textToSave = entryNote.value;
+    const expectedRevision = loadedRevision;
+
+    const result = await runTransaction(noteRef, (currentData) => {
+
+        const currentRevision = currentData?.revision ?? 0;
+
+        // Another window has already saved a newer version
+        if (currentRevision !== expectedRevision) {
+            return;
+        }
+
+        return {
+            text: textToSave,
+            revision: currentRevision + 1
+        };
+    });
+
+    if (result.committed) {
+        loadedRevision = result.snapshot.val().revision;
+        hasConflict = false;
+
+        // Don't mark newer edits as saved
+        if (entryNote.value === textToSave) {
+            isDirty = false;
+        }
+
+        console.log("Saved");
+    } else {
+        hasConflict = true;
+        console.warn("Save rejected: note was modified elsewhere.");
+    }
 }
+
 
 function loadTodaysNote() {
   const todayUTC = new Date().toISOString().split("T")[0]
@@ -189,6 +244,8 @@ function getTimeSinceLastInteraction() {
   return elapsedTimeInSeconds
 }
 
+// Original autosave setInterval
+
 // setInterval(() => {
 //   const timeSinceLast = getTimeSinceLastInteraction()
 //   const dbref = ref(db);
@@ -205,9 +262,27 @@ function getTimeSinceLastInteraction() {
   
 // }, 5000)
 
+
+// new autosave setinterval
+
+setInterval(() => {
+    const timeSinceLast = getTimeSinceLastInteraction();
+
+    if (
+        entryDate.value !== "" &&
+        isDirty &&
+        !hasConflict &&
+        timeSinceLast >= 6 &&
+        entryNote.value.trim() !== ""
+    ) {
+        autoSaveNote();
+    }
+}, 5000);
+
 // Function Calls
 
 loadTodaysNote()
 
-listenForNote(entryDate.value)
+// Synch call
+// listenForNote(entryDate.value)
 
