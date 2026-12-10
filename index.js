@@ -3,7 +3,7 @@ import { getDatabase,
          ref,
          push,
          onValue,
-         remove, set, get, child, update, runTranscation } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js"
+         remove, set, get, child, update, runTransaction } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js"
   // TODO: Add SDKs for Firebase products that you want to use
   // https://firebase.google.com/docs/web/setup#available-libraries
 

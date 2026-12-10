@@ -358,6 +358,8 @@ async function autoSaveNote() {
     }
 }
 
+// New autosave interval
+
 setInterval(() => {
     const timeSinceLast = getTimeSinceLastInteraction();
 
@@ -394,6 +396,7 @@ setInterval(() => {
 //             });
 //   console.log("Saved")
 // }
+
 
 function reloadCurrentNote() {
   const todayUTC = new Date().toISOString().split("T")[0]
